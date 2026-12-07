@@ -1,6 +1,7 @@
 import type { CategoryResult, CheckItem } from '../types/scan.ts';
 import type { DohAnswer, DohResponse } from '../security/ssrf.ts';
 import { getGuide } from '../remediation/guides.ts';
+import { createTimeoutSignal } from '../utils/abort.ts';
 
 const MULTI_LEVEL_SUFFIXES = new Set([
   'co.kr',
@@ -45,16 +46,13 @@ async function queryDoh(
   typeCode: number,
   parentSignal: AbortSignal
 ): Promise<DohAnswer[]> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3500);
-  const onParentAbort = () => controller.abort();
-  parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  const timeout = createTimeoutSignal(3500, parentSignal);
 
   try {
     const endpoint = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`;
     const res = await fetch(endpoint, {
       headers: { Accept: 'application/dns-json' },
-      signal: controller.signal,
+      signal: timeout.signal,
     });
     if (!res.ok) return [];
     const json = (await res.json()) as DohResponse;
@@ -62,8 +60,7 @@ async function queryDoh(
   } catch {
     return [];
   } finally {
-    clearTimeout(timer);
-    parentSignal.removeEventListener('abort', onParentAbort);
+    timeout.cleanup();
   }
 }
 

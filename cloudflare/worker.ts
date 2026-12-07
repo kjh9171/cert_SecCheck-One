@@ -26,11 +26,19 @@ function applySecurityHeaders(headers: Headers, isApi: boolean): void {
   }
 }
 
+function applyCors(headers: Headers): void {
+  headers.set('Access-Control-Allow-Origin', '*');
+  headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  headers.set('Access-Control-Allow-Headers', 'Content-Type');
+  headers.set('Access-Control-Max-Age', '86400');
+}
+
 function jsonResponse(payload: unknown, status: number, extraHeaders?: Record<string, string>): Response {
   const headers = new Headers({
     'Content-Type': 'application/json; charset=utf-8',
     ...(extraHeaders ?? {}),
   });
+  applyCors(headers);
   applySecurityHeaders(headers, true);
   return new Response(JSON.stringify(payload), { status, headers });
 }
@@ -40,6 +48,13 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/scan') {
+      if (request.method === 'OPTIONS') {
+        const headers = new Headers();
+        applyCors(headers);
+        applySecurityHeaders(headers, true);
+        return new Response(null, { status: 204, headers });
+      }
+
       if (request.method !== 'POST') {
         return jsonResponse({ error: '허용되지 않은 HTTP 메서드입니다.', code: 'INVALID_INPUT' }, 405);
       }

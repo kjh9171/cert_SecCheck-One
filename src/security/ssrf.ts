@@ -1,3 +1,5 @@
+import { createTimeoutSignal } from '../utils/abort.ts';
+
 export interface DohAnswer {
   name: string;
   type: number;
@@ -293,15 +295,12 @@ export async function assertHostnameNotPrivate(
     return;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
-  const onParentAbort = () => controller.abort();
-  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+  const timeout = createTimeoutSignal(3000, parentSignal);
 
   try {
     const [v4Res, v6Res] = await Promise.allSettled([
-      queryDohIpRecords(host, 'A', controller.signal),
-      queryDohIpRecords(host, 'AAAA', controller.signal),
+      queryDohIpRecords(host, 'A', timeout.signal),
+      queryDohIpRecords(host, 'AAAA', timeout.signal),
     ]);
 
     const resolvedIps: string[] = [];
@@ -317,8 +316,7 @@ export async function assertHostnameNotPrivate(
       }
     }
   } finally {
-    clearTimeout(timer);
-    parentSignal?.removeEventListener('abort', onParentAbort);
+    timeout.cleanup();
   }
 }
 
@@ -339,22 +337,19 @@ export async function safeFetchWithRedirects(
   }
 ): Promise<SafeFetchResult> {
   const maxRedirects = options.maxRedirects ?? 5;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs);
-  const onParentAbort = () => controller.abort();
-  options.parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+  const timeout = createTimeoutSignal(options.timeoutMs, options.parentSignal);
 
   const redirectChain: Array<{ from: string; to: string; status: number }> = [];
   let currentUrl = normalizeAndValidateUrl(initialUrl);
 
   try {
     for (let hop = 0; hop <= maxRedirects; hop++) {
-      await assertHostnameNotPrivate(currentUrl.hostname, controller.signal);
+      await assertHostnameNotPrivate(currentUrl.hostname, timeout.signal);
 
       const response = await fetch(currentUrl.toString(), {
         method: options.method ?? 'GET',
         redirect: 'manual',
-        signal: controller.signal,
+        signal: timeout.signal,
         headers: {
           'User-Agent': 'SecCheckOne/1.0 (+https://seccheck.one; Public-Passive-Check)',
           Accept: 'text/html,application/xhtml+xml,text/plain,*/*;q=0.8',
@@ -415,8 +410,7 @@ export async function safeFetchWithRedirects(
 
     throw new SsrfBlockedError('리다이렉트 추적 중 오류가 발생했습니다.', 'INVALID_INPUT');
   } finally {
-    clearTimeout(timer);
-    options.parentSignal?.removeEventListener('abort', onParentAbort);
+    timeout.cleanup();
   }
 }
 

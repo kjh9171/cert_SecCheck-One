@@ -1,5 +1,6 @@
 import type { CategoryResult } from '../types/scan.ts';
 import { getGuide } from '../remediation/guides.ts';
+import { createTimeoutSignal } from '../utils/abort.ts';
 
 interface CrtShRecord {
   id?: number;
@@ -39,10 +40,7 @@ export async function runCertificateScan(
   parentSignal: AbortSignal
 ): Promise<CategoryResult> {
   const certGuide = getGuide('cert-expiry');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
-  const onParentAbort = () => controller.abort();
-  parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  const timeout = createTimeoutSignal(4500, parentSignal);
 
   try {
     const endpoint = `https://crt.sh/?q=${encodeURIComponent(hostname)}&output=json`;
@@ -51,7 +49,7 @@ export async function runCertificateScan(
         Accept: 'application/json',
         'User-Agent': 'SecCheckOne/1.0 (Public-CT-Lookup)',
       },
-      signal: controller.signal,
+      signal: timeout.signal,
     });
 
     if (!res.ok) {
@@ -201,15 +199,14 @@ export async function runCertificateScan(
           id: 'cert-expiry',
           name: 'TLS 인증서 만료일',
           status: 'error',
-          currentValue: '조회 시간 초과 (5초)',
-          summary: 'crt.sh 공개 로그 조회가 5초 제한 시간 내에 완료되지 않았습니다. 나머지 점검 항목은 정상 분석되었습니다.',
+          currentValue: '조회 시간 초과 (4.5초)',
+          summary: 'crt.sh 공개 로그 조회가 4.5초 제한 시간 내에 완료되지 않았습니다. 나머지 점검 항목은 정상 분석되었습니다.',
           remediation: '잠시 후 다시 점검하거나 서버 로컬에서 인증서 만료일을 직접 확인하세요.',
           snippets: certGuide.snippets,
         },
       ],
     };
   } finally {
-    clearTimeout(timer);
-    parentSignal.removeEventListener('abort', onParentAbort);
+    timeout.cleanup();
   }
 }

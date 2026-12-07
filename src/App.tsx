@@ -11,10 +11,11 @@ import {
   Search,
   Shield,
 } from 'lucide-react';
-import type { ScanErrorResponse, ScanResponse } from './types/scan.ts';
+import type { ScanResponse } from './types/scan.ts';
 import { CategorySection, type FilterMode } from './components/CategorySection.tsx';
 import { InfoSections } from './components/InfoSections.tsx';
 import { downloadMarkdown, downloadPng } from './utils/exportReport.ts';
+import { requestScan, ScanApiError } from './utils/api.ts';
 
 const SCAN_STAGE_MESSAGES = [
   '입력 주소 및 내부망 차단 정책을 확인하고 있습니다...',
@@ -113,33 +114,16 @@ export default function App() {
     setForceExpanded(null);
 
     try {
-      const response = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          url: trimmed,
-          authorized: true,
-        }),
-      });
-
-      const payload = (await response.json()) as ScanResponse | ScanErrorResponse;
-
-      if (!response.ok) {
-        const errPayload = payload as ScanErrorResponse;
-        const retryHeader = response.headers.get('Retry-After');
-        const retrySec = errPayload.retryAfterSeconds ?? (retryHeader ? Number(retryHeader) : undefined);
+      const payload = await requestScan(trimmed);
+      setReport(payload);
+    } catch (error) {
+      if (error instanceof ScanApiError) {
+        setErrorBanner({ message: error.message, retryAfter: error.retryAfterSeconds });
+      } else {
         setErrorBanner({
-          message: errPayload.error || '점검 요청을 처리하지 못했습니다.',
-          retryAfter: Number.isFinite(retrySec) ? retrySec : undefined,
+          message: '알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
         });
-        return;
       }
-
-      setReport(payload as ScanResponse);
-    } catch {
-      setErrorBanner({
-        message: '서버와의 통신이 원활하지 않습니다. 잠시 후 다시 시도해 주세요.',
-      });
     } finally {
       setIsScanning(false);
     }

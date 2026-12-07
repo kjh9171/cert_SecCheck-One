@@ -156,7 +156,7 @@ flowchart LR
 마스터 예산 9.5s (AbortController)
 ├─ DoH SSRF 선검사      최대 3s
 ├─ HTTP/HTTPS 프로브    각 3.5s
-├─ CT 로그 (crt.sh)     최대 5s
+├─ CT 로그 (crt.sh)     최대 4.5s
 ├─ DNS DoH 쿼리        각 3.5s
 └─ 공개 정책 파일        각 3.5s
 ```
@@ -289,6 +289,7 @@ cert_SecCheck One/
 |---|---|---|
 | `PORT` | `3000` | Express 리슨 포트 |
 | `NODE_ENV` | 미설정(개발) | `production`이면 `dist/` 정적 서빙, 아니면 Vite 미들웨어 모드 |
+| `VITE_API_BASE_URL` | 미설정 | 프론트엔드가 호출할 백엔드 오리진. 미설정 시 현재 오리진의 `/api/scan` 사용 |
 
 ### Cloudflare Workers (`cloudflare/wrangler.toml`)
 
@@ -327,6 +328,14 @@ npm run build
 cd cloudflare
 npx wrangler deploy
 ```
+
+**Vercel(프론트엔드) + Worker(백엔드) 분리 배포**
+
+1. Cloudflare Worker를 먼저 배포하고 Worker 도메인을 확인합니다.
+2. Vercel 프로젝트 설정의 Environment Variables에 `VITE_API_BASE_URL=https://<worker-domain>`을 추가합니다.
+3. `vercel.json`의 Vite 빌드 설정(`npm run build` → `dist`)으로 재배포합니다.
+
+> `/api/*`는 CORS(`Access-Control-Allow-Origin: *`, `POST, OPTIONS`, `Content-Type`)를 허용하며, Worker·Express 모두 `OPTIONS` 프리플라이트에 `204`로 응답합니다. Vercel에 백엔드가 함께 배포되지 않은 경우 `/api/scan`은 404를 반환하므로 `VITE_API_BASE_URL` 설정이 필수입니다.
 
 ---
 
