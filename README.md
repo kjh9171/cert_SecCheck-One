@@ -121,6 +121,8 @@ flowchart LR
 | 설정 | `.env` (`dotenv`), `PORT`, `NODE_ENV` | `cloudflare/wrangler.toml` |
 | 실행 | `npm run dev` / `npm run build && npm start` | `vite build` 후 `wrangler deploy` |
 
+> **Vercel 단일 배포**를 사용하는 경우 `api/scan.ts`(Serverless Function)가 `cloudflare/worker.ts`의 핸들러를 Node 요청/응답으로 감싸 동일한 스캔 엔진을 재사용합니다. 이 경우 별도 Worker 도메인이나 `VITE_API_BASE_URL` 설정이 필요 없습니다.
+
 ### 3.3 프론트엔드
 
 - **React 19 + Vite 8 + Tailwind CSS 4**, 아이콘은 `lucide-react`, 애니메이션은 `motion`.
@@ -329,13 +331,21 @@ cd cloudflare
 npx wrangler deploy
 ```
 
-**Vercel(프론트엔드) + Worker(백엔드) 분리 배포**
+**Vercel 단일 배포 (프론트엔드 + API)** — 권장
+
+`api/scan.ts`가 Vercel Serverless Function으로 `/api/scan`을 처리하므로 별도 Worker·도메인이 필요 없습니다.
+
+1. Vercel 프로젝트에 그대로 배포합니다. (`vercel.json`: Vite 빌드 → `dist`, `api/scan.ts` `maxDuration` 30초)
+2. `VITE_API_BASE_URL`은 설정하지 않아도 됩니다. (동일 오리진 `/api/scan` 호출)
+3. 다른 오리진의 백엔드를 사용할 때만 `VITE_API_BASE_URL`을 지정합니다.
+
+**Cloudflare Worker 분리 배포 (선택)**
 
 1. Cloudflare Worker를 먼저 배포하고 Worker 도메인을 확인합니다.
 2. Vercel 프로젝트 설정의 Environment Variables에 `VITE_API_BASE_URL=https://<worker-domain>`을 추가합니다.
 3. `vercel.json`의 Vite 빌드 설정(`npm run build` → `dist`)으로 재배포합니다.
 
-> `/api/*`는 CORS(`Access-Control-Allow-Origin: *`, `POST, OPTIONS`, `Content-Type`)를 허용하며, Worker·Express 모두 `OPTIONS` 프리플라이트에 `204`로 응답합니다. Vercel에 백엔드가 함께 배포되지 않은 경우 `/api/scan`은 404를 반환하므로 `VITE_API_BASE_URL` 설정이 필수입니다.
+> `/api/*`는 CORS(`Access-Control-Allow-Origin: *`, `POST, OPTIONS`, `Content-Type`)를 허용하며, Worker·Express 모두 `OPTIONS` 프리플라이트에 `204`로 응답합니다. Vercel 단일 배포에서는 `/api/scan`이 `api/scan.ts`로 처리되며, Cloudflare Worker를 별도 백엔드로 사용할 때만 `VITE_API_BASE_URL`을 설정하면 됩니다.
 
 ---
 
