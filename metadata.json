@@ -1,0 +1,6 @@
+{
+  "name": "SecCheck One — 웹사이트 보안 점검",
+  "description": "회원가입 없이 URL 입력만으로 HTTPS, 보안 헤더, 인증서 만료일, 쿠키, SPF/DMARC/CAA, security.txt/robots.txt를 10초 내에 점검하는 무저장 웹 보안 진단 도구",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
