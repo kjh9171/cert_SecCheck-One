@@ -11,7 +11,8 @@ export type ApiErrorCode =
   | 'UPSTREAM_ERROR'
   | 'UNAUTHORIZED_CHECK'
   | 'SCAN_FAILED'
-  | 'PAYLOAD_TOO_LARGE';
+  | 'PAYLOAD_TOO_LARGE'
+  | 'SERVICE_UNAVAILABLE';
 
 export interface ApiErrorResponse {
   error: string;
@@ -111,16 +112,13 @@ export interface ThreatStats {
   total: number;
 }
 
-export type ThreatScanMode = 'live' | 'mock';
-
 export interface ThreatScanResult {
-  mode: ThreatScanMode;
   /** VirusTotal에 분석 이력이 존재하는지 */
   found: boolean;
   targetType: ThreatTargetType;
   /** 검사에 사용한 정규화된 대상 값 */
   target: string;
-  /** 미등록(404) 또는 mock 모드 설명 문구 */
+  /** 미등록(404) 대상 안내 문구 */
   message: string | null;
   stats: ThreatStats | null;
   engines: EngineVerdict[];

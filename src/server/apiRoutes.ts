@@ -157,6 +157,15 @@ export async function handleThreatScan(
   rawBody: unknown,
   ctx: AnalyzeContext
 ): Promise<AnalyzeResponse> {
+  // API 키 미설정 시 즉시 실패 — 데모/목 데이터 없이 실제 VirusTotal 조회만 지원
+  if (!ctx.vtApiKey) {
+    return errorResponse(
+      'SERVICE_UNAVAILABLE',
+      '악성 여부 검사를 사용하려면 서버에 VirusTotal API 키(VIRUSTOTAL_API_KEY)가 설정되어 있어야 합니다. 관리자에게 문의하세요.',
+      503
+    );
+  }
+
   const tooLarge = parseJsonBody(rawBody, 16 * 1024);
   if (tooLarge) return tooLarge;
 
@@ -212,28 +221,10 @@ export async function handleThreatScan(
 
   const analyzedAt = new Date().toISOString();
 
-  // API 키 미설정: 데모/안내 폴백 (mode: "mock")
-  if (!ctx.vtApiKey) {
-    const mockResult: ThreatScanResult = {
-      mode: 'mock',
-      found: false,
-      targetType: target.type,
-      target: target.value,
-      message:
-        'VirusTotal API 키(VIRUSTOTAL_API_KEY)가 서버에 설정되지 않아 데모 모드로 동작합니다. 실제 다중 엔진 평판 조회를 하려면 관리자가 서버 환경 변수에 API 키를 설정해야 합니다.',
-      stats: null,
-      engines: [],
-      cached: false,
-      analyzedAt,
-    };
-    return { status: 200, headers, body: mockResult };
-  }
-
   // 단기 메모리 캐시(TTL 5분) HIT 시 VT 호출 생략 — 쿼터 절약
   const cached = readCachedReport(target.type, target.value);
   if (cached) {
     const result: ThreatScanResult = {
-      mode: 'live',
       found: cached.report.found,
       targetType: target.type,
       target: target.value,
@@ -253,7 +244,6 @@ export async function handleThreatScan(
     writeCachedReport(target.type, target.value, report);
 
     const result: ThreatScanResult = {
-      mode: 'live',
       found: report.found,
       targetType: target.type,
       target: target.value,

@@ -279,17 +279,7 @@ export function ThreatCheckTab() {
 
       {!isScanning && result && (
         <section className="space-y-6">
-          {result.mode === 'mock' && (
-            <div
-              role="status"
-              className="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-300 dark:bg-blue-950/60 dark:border-blue-800"
-            >
-              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <p className="text-sm text-blue-900 dark:text-blue-200 leading-relaxed">{result.message}</p>
-            </div>
-          )}
-
-          {result.mode === 'live' && result.cached && (
+          {result.cached && (
             <div className="text-xs text-slate-500 dark:text-slate-400">
               5분 이내 동일 대상 조회 결과 캐시를 사용했습니다 (VirusTotal 쿼터 절약).
             </div>

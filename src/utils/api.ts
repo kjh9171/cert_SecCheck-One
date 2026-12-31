@@ -195,7 +195,7 @@ function isThreatScanPayload(payload: unknown): boolean {
   return (
     typeof payload === 'object' &&
     payload !== null &&
-    typeof (payload as ThreatScanResult).mode === 'string' &&
+    typeof (payload as ThreatScanResult).found === 'boolean' &&
     typeof (payload as ThreatScanResult).targetType === 'string'
   );
 }

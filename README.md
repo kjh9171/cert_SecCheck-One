@@ -317,7 +317,7 @@ SMTP 원문 헤더를 받아 SPF/DKIM/DMARC 판정, Received 홉 추적, 스푸�
 
 ### `POST /api/analyze/threat`
 
-URL·도메인·IPv4/IPv6·파일 해시(MD5/SHA-1/SHA-256)를 VirusTotal API v3로 조회합니다. API 키(`VIRUSTOTAL_API_KEY`)는 **서버에만** 존재하며 미설정 시 `mode: "mock"` 안내 응답을 반환합니다. 조회 결과는 5분간 서버 메모리에 캐시됩니다.
+URL·도메인·IPv4/IPv6·파일 해시(MD5/SHA-1/SHA-256)를 VirusTotal API v3로 조회합니다. API 키(`VIRUSTOTAL_API_KEY`)는 **서버에만** 존재하며, 미설정 시 데모/목 데이터 없이 `503 SERVICE_UNAVAILABLE` 오류를 반환합니다(목 데이터로 실제 결과를 가장치지 않음). 조회 결과는 5분간 서버 메모리에 캐시됩니다.
 
 **Request**
 
@@ -368,7 +368,7 @@ URL·도메인·IPv4/IPv6·파일 해시(MD5/SHA-1/SHA-256)를 VirusTotal API v3
 | `PORT` | `3000` | Express 리슨 포트 |
 | `NODE_ENV` | 미설정(개발) | `production`이면 `dist/` 정적 서빙, 아니면 Vite 미들웨어 모드 |
 | `VITE_API_BASE_URL` | 미설정 | 프론트엔드가 호출할 백엔드 오리진. 미설정 시 현재 오리진의 `/api/*` 사용 |
-| `VIRUSTOTAL_API_KEY` | 미설정 | VirusTotal API v3 키 (**서버 사이드 전용**). 미설정 시 악성 여부 검사는 `mode: "mock"` 데모 응답 |
+| `VIRUSTOTAL_API_KEY` | 미설정 | VirusTotal API v3 키 (**서버 사이드 전용**). 미설정 시 악성 여부 검사는 `503 SERVICE_UNAVAILABLE` 반환 (데모 폴백 없음) |
 
 ### Cloudflare Workers (`cloudflare/wrangler.toml`)
 
