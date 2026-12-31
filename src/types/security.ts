@@ -96,8 +96,10 @@ export interface EngineVerdict {
   /** 엔진 이름 (예: Kaspersky, ESET-NOD32) */
   engine: string;
   result: EngineVerdictResult;
-  /** 엔진이 반환한 상세 카테고리 (예: phishing, malware) */
+  /** 엔진이 반환한 원본 판정 문자열 (예: malicious, undetected, timeout, type-unsupported) */
   category: string | null;
+  /** 엔진 탐지명 (예: Virus:DOS/EICAR_Test_File, 미탐지 시 null) */
+  detection: string | null;
 }
 
 export interface ThreatStats {

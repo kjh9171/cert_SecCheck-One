@@ -31,8 +31,10 @@ interface VtAttributeStats {
 }
 
 interface VtAttributeEngine {
-  result?: string;
+  /** 엔진 원본 판정: malicious/suspicious/harmless/undetected/timeout/confirmed-timeout/failure/type-unsupported */
   category?: string;
+  /** 엔진 탐지명 (파일 Report의 경우 탐지 시 문자열, 미탐지 시 null) */
+  result?: string | null;
 }
 
 interface VtAttributes {
@@ -69,6 +71,11 @@ function endpointFor(type: ThreatTargetType, value: string): string {
   }
 }
 
+/**
+ * VirusTotal v3 엔진 판정 매핑.
+ * - 원본 판정값은 last_analysis_results[].category 에 있다 (result는 탐지명).
+ * - confirmed-timeout은 timeout으로 통합, 그 외 정의되지 않은 값(failure, type-unsupported 등)은 other.
+ */
 function mapEngineResult(raw: string | undefined): EngineVerdictResult {
   switch (raw) {
     case 'malicious':
@@ -80,6 +87,7 @@ function mapEngineResult(raw: string | undefined): EngineVerdictResult {
     case 'undetected':
       return 'undetected';
     case 'timeout':
+    case 'confirmed-timeout':
       return 'timeout';
     default:
       return 'other';
@@ -93,8 +101,9 @@ function buildReport(attributes: VtAttributes | undefined): VtReport {
   const engines: EngineVerdict[] = Object.entries(results)
     .map(([engineName, info]) => ({
       engine: engineName,
-      result: mapEngineResult(info?.result),
+      result: mapEngineResult(info?.category),
       category: info?.category ?? null,
+      detection: info?.result ?? null,
     }))
     .sort((a, b) => {
       const severityRank: Record<EngineVerdictResult, number> = {

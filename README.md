@@ -337,7 +337,7 @@ URL·도메인·IPv4/IPv6·파일 해시(MD5/SHA-1/SHA-256)를 VirusTotal API v3
   "target": "https://example.com/malicious",
   "message": null,
   "stats": { "malicious": 3, "suspicious": 1, "harmless": 60, "undetected": 5, "total": 69 },
-  "engines": [{ "engine": "Virust", "result": "malicious", "category": null }],
+  "engines": [{ "engine": "Kaspersky", "result": "malicious", "category": "malicious", "detection": "Virus:DOS/EICAR_Test_File" }],
   "cached": false,
   "analyzedAt": "2026-12-31T00:00:00.000Z"
 }

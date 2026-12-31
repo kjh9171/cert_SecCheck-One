@@ -426,7 +426,7 @@ export function ThreatCheckTab() {
                         <tr>
                           <th scope="col" className="px-4 py-2.5 font-semibold">엔진</th>
                           <th scope="col" className="px-4 py-2.5 font-semibold whitespace-nowrap">판정</th>
-                          <th scope="col" className="px-4 py-2.5 font-semibold">상세 카테고리</th>
+                          <th scope="col" className="px-4 py-2.5 font-semibold">탐지명</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -445,7 +445,7 @@ export function ThreatCheckTab() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-xs font-mono text-slate-500 dark:text-slate-400 break-all">
-                              {engine.category ?? '—'}
+                              {engine.detection ?? engine.category ?? '—'}
                             </td>
                           </tr>
                         ))}
