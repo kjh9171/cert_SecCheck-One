@@ -6,6 +6,12 @@
   "functions": {
     "api/scan.ts": {
       "maxDuration": 30
+    },
+    "api/analyze/email-header.ts": {
+      "maxDuration": 30
+    },
+    "api/analyze/threat.ts": {
+      "maxDuration": 30
     }
   }
 }

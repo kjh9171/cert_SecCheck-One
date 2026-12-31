@@ -5,6 +5,13 @@ import { fileURLToPath } from 'url';
 import { checkRateLimit, extractClientIp } from './src/middleware/rateLimit.ts';
 import { SsrfBlockedError } from './src/security/ssrf.ts';
 import { runSecurityScan } from './src/scanners/runScan.ts';
+import {
+  EMAIL_RATE_LIMIT_PER_MIN,
+  THREAT_RATE_LIMIT_PER_MIN,
+  WEB_SCAN_RATE_LIMIT_PER_MIN,
+  handleEmailHeaderAnalyze,
+  handleThreatScan,
+} from './src/server/apiRoutes.ts';
 import type { ScanErrorResponse } from './src/types/scan.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,7 +21,8 @@ async function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
-  app.use(express.json({ limit: '16kb' }));
+  // 전역 파서 한도는 여유 있게 잡고, 실제 라우트별 크기 검증은 핸들러에서 수행합니다.
+  app.use(express.json({ limit: '300kb' }));
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -71,14 +79,19 @@ async function createApp() {
       req.ip ||
       '127.0.0.1';
 
-    const rateDecision = await checkRateLimit(clientIp);
+    const rateDecision = await checkRateLimit(
+      clientIp,
+      undefined,
+      WEB_SCAN_RATE_LIMIT_PER_MIN,
+      'scan'
+    );
     res.setHeader('X-RateLimit-Limit', String(rateDecision.limit));
     res.setHeader('X-RateLimit-Remaining', String(rateDecision.remaining));
 
     if (!rateDecision.allowed) {
       res.setHeader('Retry-After', String(rateDecision.retryAfterSeconds));
       const err: ScanErrorResponse = {
-        error: `요청이 너무 많습니다. IP당 1분에 최대 5회 점검 가능합니다. (${rateDecision.retryAfterSeconds}초 후 재시도 가능)`,
+        error: `요청이 너무 많습니다. IP당 1분에 최대 ${WEB_SCAN_RATE_LIMIT_PER_MIN}회 점검 가능합니다. (${rateDecision.retryAfterSeconds}초 후 재시도 가능)`,
         code: 'RATE_LIMITED',
         retryAfterSeconds: rateDecision.retryAfterSeconds,
       };
@@ -103,6 +116,37 @@ async function createApp() {
       };
       return res.status(500).json(err);
     }
+  });
+
+  // 메일 원문 헤더 분석 (신규): 외부 네트워크 호출 없이 메모리 내 파싱
+  app.post('/api/analyze/email-header', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clientIp =
+      extractClientIp({
+        get: (name) => req.header(name),
+      }) ||
+      req.ip ||
+      '127.0.0.1';
+
+    const result = await handleEmailHeaderAnalyze(req.body, { clientIp });
+    return res.status(result.status).json(result.body);
+  });
+
+  // 악성 여부 검사 (신규): VirusTotal API v3 서버 사이드 호출
+  app.post('/api/analyze/threat', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const clientIp =
+      extractClientIp({
+        get: (name) => req.header(name),
+      }) ||
+      req.ip ||
+      '127.0.0.1';
+
+    const result = await handleThreatScan(req.body, {
+      clientIp,
+      vtApiKey: process.env.VIRUSTOTAL_API_KEY,
+    });
+    return res.status(result.status).json(result.body);
   });
 
   if (process.env.NODE_ENV !== 'production') {

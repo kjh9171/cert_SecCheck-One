@@ -1,6 +1,6 @@
 # SecCheck One
 
-> **무저장(Stateless) 공개 웹 보안 위생 점검 도구** — 회원가입 없이 URL 하나로 HTTPS, 보안 헤더, 인증서 만료일, 쿠키, SPF/DMARC/CAA, security.txt/robots.txt를 10초 내에 진단합니다.
+> **무저장(Stateless) 통합 보안 진단 콘솔** — 회원가입 없이 3개 탭(웹 점검 · 메일 헤더 분석 · 악성 여부 검사)으로 웹사이트 보안 위생, SPF/DKIM/DMARC 스푸핑 신호, URL·도메인·IP·해시 다중 엔진 평판을 즉시 진단합니다.
 
 ---
 
@@ -34,7 +34,7 @@
 | **무저장·무계정** | 서버에 점검 결과를 저장하지 않으며(Stateless), 인증·세션·DB가 없음 |
 | **해석 가능한 결과** | `pass / warn / fail / info / error` 5단계 판정 + 한국어 진단 요약 + Nginx·Cloudflare·Vercel 등 환경별 조치 스니펫 |
 | **내보내기** | Markdown(.md), PNG 이미지, 인쇄/PDF로 리포트 공유 |
-| **안전한 스캔** | SSRF 방어, IP당 분당 5회 레이트 리밋, 응답 크기·시간 제한으로 대상·플랫폼 양쪽 보호 |
+| **안전한 스캔** | SSRF 방어, 경로별 레이트 리밋(웹 점검·메일 헤더 분당 10회 / 악성 여부 검사 분당 4회), 응답 크기·시간 제한으로 대상·플랫폼 양쪽 보호 |
 
 ### 1.5 핵심 원칙
 
@@ -117,7 +117,7 @@ flowchart LR
 |---|---|---|
 | 진입점 | `server.ts` | `cloudflare/worker.ts` |
 | 정적 자산 | `dist/` (Express static) 또는 Vite 미들웨어(개발) | `ASSETS` 바인딩 (`wrangler.toml`) |
-| 레이트 리밋 | 프로세스 메모리 슬라이딩 윈도우 | `SCAN_RATE_LIMITER` 바인딩(분당 5회) |
+| 레이트 리밋 | 프로세스 메모리 슬라이딩 윈도우 | `SCAN_RATE_LIMITER` 바인딩(분당 10회), `THREAT_RATE_LIMITER` 바인딩(분당 4회) |
 | 설정 | `.env` (`dotenv`), `PORT`, `NODE_ENV` | `cloudflare/wrangler.toml` |
 | 실행 | `npm run dev` / `npm run build && npm start` | `vite build` 후 `wrangler deploy` |
 
@@ -126,7 +126,8 @@ flowchart LR
 ### 3.3 프론트엔드
 
 - **React 19 + Vite 8 + Tailwind CSS 4**, 아이콘은 `lucide-react`, 애니메이션은 `motion`.
-- **입력 화면**: URL 입력, 권한 확인 체크박스, 예시 도메인 퀵 버튼.
+- **3탭 콘솔 셸**: `?tab=web|email|threat` URL 동기화(뒤로/앞으로 이동 지원), 다크/라이트 모드 토글(`localStorage` 저장), 세리프 타이포그래피(Noto Serif KR).
+- **웹 점검 탭**: URL 입력, 권한 확인 체크박스, 예시 도메인 퀵 버튼.
 - **스캔 중**: 단계별 메시지(`SCAN_STAGE_MESSAGES`)와 경과 시간/최대 9.5초 기준 진행 바, 스켈레톤.
 - **결과 대시보드**: 종합 점수(85↑ 양호 / 60↑ 보통 / 미만 개선 필요), KPI 스트립(통과·주의·취약·확인 불가), 필터(전체/조치 필요/통과/참고·오류), 모두 펼치기·접기.
 - **내보내기**: Markdown, PNG(`html-to-image`), 인쇄/PDF(브라우저 인쇄용 `no-print`/`print-surface` 클래스).
@@ -171,7 +172,7 @@ flowchart LR
 | 위협 | 대응 |
 |---|---|
 | **SSRF / 내부망 접근** | `http/https`만 허용, 포트 80·443만 허용, userinfo 포함 URL 거부, `localhost`·`.local`·`.internal` 등 차단, IPv4 CIDR 블록리스트(사설·루프백·링크로컬·메타데이터 등), IPv6 사설·매핑 주소 차단, DoH 사전 해석 검사, 리다이렉트마다 대상 재검증 |
-| **요청 폭탄 / 자원 고갈** | IP당 분당 5회, 9.5s 마스터 타임아웃, 개별 요청 타임아웃, 응답 본문 최대 100KB 제한, 요청 JSON 16KB 제한 |
+| **요청 폭탄 / 자원 고갈** | 경로별 레이트 리밋(웹 10회·메일 10회·악성 4회/분), 9.5s 마스터 타임아웃, 개별 요청 타임아웃, 응답 본문 최대 100KB 제한, 요청 JSON 크기 제한(웹/악성 16KB, 메일 헤더 128KB) |
 | **악성 응답 본문** | 본문은 스트림 취소 또는 크기 제한 읽기만 수행하고 HTML을 렌더링하지 않음 |
 | **응답 헤더 위생** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, API `Cache-Control: no-store`, SPA CSP |
 | **비인가 스캔 남용** | 점검 권한 동의 필수, 무저장으로 결과 보관 최소화 |
@@ -191,16 +192,22 @@ cert_SecCheck One/
 │   ├── worker.ts             # Cloudflare Workers 진입점 (API + ASSETS 서빙)
 │   └── wrangler.toml         # Workers 설정, 정적 자산, 레이트 리밋 바인딩
 ├── src/
-│   ├── App.tsx               # 입력·진행·리포트 대시보드 UI
+│   ├── App.tsx               # 3탭 콘솔 셸 (탭/URL 동기화, 다크 모드 토글)
 │   ├── main.tsx
 │   ├── index.css
 │   ├── components/           # CategorySection, CheckRow, InfoSections
+│   ├── components/tabs/      # WebCheckTab, EmailHeaderTab, ThreatCheckTab
+│   ├── lib/                  # validators(zod+SSRF), email-header-parser, virustotal 클라이언트, threatTarget
+│   ├── server/               # apiRoutes(공유 핸들러), vercelFunction(어댑터)
 │   ├── scanners/             # http, ct, dns, cookie, publicFiles, runScan
 │   ├── security/ssrf.ts      # URL 검증·IP 차단·안전한 fetch·제한 읽기
 │   ├── middleware/rateLimit.ts
 │   ├── remediation/guides.ts
-│   ├── types/scan.ts         # 요청·응답·판정 타입
+│   ├── types/                # scan.ts, security.ts (신규 API 타입)
 │   └── utils/exportReport.ts
+├── api/
+│   ├── scan.ts               # Vercel Function: 웹 점검
+│   └── analyze/              # Vercel Function: email-header.ts, threat.ts
 ├── vite.config.ts
 ├── tsconfig.json
 ├── package.json
@@ -262,16 +269,85 @@ cert_SecCheck One/
 | 400 | `INVALID_INPUT` | JSON 형식 오류, URL 누락·형식 오류, 비표준 포트·인증정보 포함 등 |
 | 400 | `UNAUTHORIZED_CHECK` | 권한 확인 동의 누락 |
 | 400 | `SSRF_BLOCKED` | 내부망·로컬호스트·예약 IP로 해석되는 대상 |
-| 429 | `RATE_LIMITED` | IP당 1분 5회 초과 (`Retry-After`, `retryAfterSeconds` 제공) |
+| 429 | `RATE_LIMITED` | 웹 점검 IP당 1분 10회 초과 (`Retry-After`, `retryAfterSeconds` 제공) |
 | 500 | `SCAN_FAILED` | 점검 중 일시 오류 |
 
 ```json
 {
-  "error": "요청이 너무 많습니다. IP당 1분에 최대 5회 점검 가능합니다. (43초 후 재시도 가능)",
+  "error": "요청이 너무 많습니다. IP당 1분에 최대 10회 점검 가능합니다. (43초 후 재시도 가능)",
   "code": "RATE_LIMITED",
   "retryAfterSeconds": 43
 }
 ```
+
+### `POST /api/analyze/email-header`
+
+SMTP 원문 헤더를 받아 SPF/DKIM/DMARC 판정, Received 홉 추적, 스푸핑 의심 신호를 분석합니다. **원문은 서버에 저장되지 않으며 메모리에서 분석 후 폐기됩니다.**
+
+**Request**
+
+```json
+{
+  "rawHeaders": "Received: from ... \r\nFrom: ... \r\nAuthentication-Results: ..."
+}
+```
+
+- `rawHeaders`: 메일 원문 헤더 전문 (최대 128KB, 제어 문자는 자동 정리)
+
+**Response 200**
+
+```json
+{
+  "riskLevel": "HIGH",
+  "riskReasons": ["DMARC 검증 실패(dmarc=fail)"],
+  "spoofingWarnings": ["From/Return-Path 도메인 불일치 ..."],
+  "authResults": [{ "mechanism": "spf", "result": "pass", "detail": "smtp.mailfrom=..." }],
+  "hops": [{ "hop": 1, "from": "...", "by": "...", "ip": "...", "timestamp": "...", "delaySeconds": 2 }],
+  "keyHeaders": [{ "key": "from", "value": "..." }],
+  "fromDomain": "example.kr",
+  "returnPathDomain": "example.kr",
+  "replyToDomain": null,
+  "subject": "...",
+  "headerCount": 18,
+  "receivedCount": 3
+}
+```
+
+**오류 응답**: `INVALID_INPUT`(400), `PAYLOAD_TOO_LARGE`(413), `RATE_LIMITED`(429, 분당 10회), `UPSTREAM_ERROR`(500)
+
+### `POST /api/analyze/threat`
+
+URL·도메인·IPv4/IPv6·파일 해시(MD5/SHA-1/SHA-256)를 VirusTotal API v3로 조회합니다. API 키(`VIRUSTOTAL_API_KEY`)는 **서버에만** 존재하며 미설정 시 `mode: "mock"` 안내 응답을 반환합니다. 조회 결과는 5분간 서버 메모리에 캐시됩니다.
+
+**Request**
+
+```json
+{
+  "input": "https://example.com/malicious or example.com or 1.1.1.1 or 64자리 hex 해시"
+}
+```
+
+**Response 200**
+
+```json
+{
+  "mode": "live",
+  "found": true,
+  "targetType": "url",
+  "target": "https://example.com/malicious",
+  "message": null,
+  "stats": { "malicious": 3, "suspicious": 1, "harmless": 60, "undetected": 5, "total": 69 },
+  "engines": [{ "engine": "Virust", "result": "malicious", "category": null }],
+  "cached": false,
+  "analyzedAt": "2026-12-31T00:00:00.000Z"
+}
+```
+
+- `found: false` → "미등록 대상(분석 이력 없음)" 상태
+- 사설망·루프백·메타데이터 IP 대상 → `SSRF_BLOCKED`(400)
+- VirusTotal 429 → `RATE_LIMITED`(429, 재시도 안내)
+
+**오류 응답**: `INVALID_INPUT`(400), `SSRF_BLOCKED`(400), `RATE_LIMITED`(429, 분당 4회), `UPSTREAM_ERROR`(502/504)
 
 ---
 
@@ -291,7 +367,8 @@ cert_SecCheck One/
 |---|---|---|
 | `PORT` | `3000` | Express 리슨 포트 |
 | `NODE_ENV` | 미설정(개발) | `production`이면 `dist/` 정적 서빙, 아니면 Vite 미들웨어 모드 |
-| `VITE_API_BASE_URL` | 미설정 | 프론트엔드가 호출할 백엔드 오리진. 미설정 시 현재 오리진의 `/api/scan` 사용 |
+| `VITE_API_BASE_URL` | 미설정 | 프론트엔드가 호출할 백엔드 오리진. 미설정 시 현재 오리진의 `/api/*` 사용 |
+| `VIRUSTOTAL_API_KEY` | 미설정 | VirusTotal API v3 키 (**서버 사이드 전용**). 미설정 시 악성 여부 검사는 `mode: "mock"` 데모 응답 |
 
 ### Cloudflare Workers (`cloudflare/wrangler.toml`)
 
@@ -300,7 +377,9 @@ cert_SecCheck One/
 | `name` | `seccheck-one` |
 | `main` | `worker.ts` |
 | `assets.directory` / `binding` | `../dist` / `ASSETS` |
-| `SCAN_RATE_LIMITER` | `ratelimit` 바인딩, `limit = 5`, `period = 60` |
+| `SCAN_RATE_LIMITER` | `ratelimit` 바인딩, `limit = 10`, `period = 60` |
+| `THREAT_RATE_LIMITER` | `ratelimit` 바인딩, `limit = 4`, `period = 60` |
+| `VIRUSTOTAL_API_KEY` | Worker secret(`wrangler secret put VIRUSTOTAL_API_KEY`)으로 설정 |
 
 ---
 
@@ -356,8 +435,8 @@ npx wrangler deploy
 | 프론트엔드 | React 19, Vite 8, Tailwind CSS 4, lucide-react, motion, html-to-image |
 | 백엔드 (Node) | Express 4, tsx, dotenv |
 | 백엔드 (Edge) | Cloudflare Workers, Workers Assets, Workers Rate Limiting |
-| 언어/도구 | TypeScript 7, esbuild |
-| 외부 공개 데이터 | 대상 사이트 HTTP 응답, Cloudflare DoH, crt.sh CT 로그 |
+| 언어/도구 | TypeScript 7, esbuild, zod(입력 검증) |
+| 외부 공개 데이터 | 대상 사이트 HTTP 응답, Cloudflare DoH, crt.sh CT 로그, VirusTotal API v3(서버 사이드 전용) |
 
 ---
 

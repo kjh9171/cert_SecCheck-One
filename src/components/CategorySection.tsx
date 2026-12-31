@@ -33,21 +33,21 @@ export function CategorySection({ category, filter, forceExpanded }: CategorySec
   if (failCount > 0) metaParts.push(`취약 ${failCount}`);
 
   return (
-    <section className="print-surface bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <section className="print-surface bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold text-slate-900">{category.name}</h3>
-          <p className="text-xs text-slate-500 mt-0.5">{category.description}</p>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">{category.name}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{category.description}</p>
         </div>
 
         {metaParts.length > 0 && (
-          <div className="text-xs font-medium text-slate-600 tabular-nums whitespace-nowrap shrink-0">
+          <div className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap shrink-0">
             {metaParts.join(' · ')}
           </div>
         )}
       </div>
 
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {visibleItems.map((item) => (
           <CheckRow key={item.id} item={item} forceExpanded={forceExpanded} />
         ))}
